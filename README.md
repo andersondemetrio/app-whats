@@ -46,7 +46,7 @@ https://twilio-wa-verificacao.onrender.com
 
 | Variável              | Descrição                                      | Obrigatória |
 |-----------------------|------------------------------------------------|-------------|
-| `APP_PASSWORD`        | Senha de acesso ao app                         | ✅           |
+| `APP_PASSWORD`        | Senha de acesso ao app — **sem ela o app não sobe** (não há senha padrão) | ✅ |
 | `SESSION_SECRET`      | Segredo para assinar sessões (string longa)    | ✅           |
 | `PORT`                | Porta do servidor (Render define automaticamente) | ✅        |
 | `RENDER_EXTERNAL_URL` | URL pública (Render injeta automaticamente)    | automático  |
@@ -80,6 +80,7 @@ Passo 2 — Webhook configurado automaticamente (URL do Render)
 Passo 3 — Solicitação de verificação por voz
     ↓
 Passo 4 — Gravação da ligação aparece com player de áudio
+          (só a deste número, na conta dele, depois do pedido do código)
     ↓
 Passo 5 — Sender ativado ✅
 ```
@@ -91,3 +92,16 @@ Passo 5 — Sender ativado ✅
 O free tier "dorme" após 15 minutos sem uso e leva ~30s para acordar.
 Para uso interno esporádico isso é aceitável.
 Para uso constante, o plano Starter custa $7/mês e mantém o servidor sempre ativo.
+
+---
+
+## Isolamento das gravações e segurança (v3.1)
+
+- Cada verificação é uma **ativação** com id próprio. A credencial Twilio fica só no servidor (memória, 2h);
+  o navegador recebe apenas o `activationId`, e o Auth Token não vai mais em URL.
+- O webhook do número (`/twiml/record?aid=...`) e o callback da gravação validam a assinatura
+  `X-Twilio-Signature` com o token da ativação.
+- As gravações exibidas são buscadas **direto na Twilio**: ligações recebidas pelo número em verificação,
+  na conta dele, a partir do pedido do código. Isso evita misturar áudios de outros números/analistas e
+  funciona mesmo que o app reinicie ou "durma" no meio do processo.
+- Testes: `npm test` (Twilio simulada com nock — nenhuma chamada real).
