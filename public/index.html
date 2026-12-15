@@ -404,7 +404,8 @@
 // ══════════════════════════════════════════════════════════════════════════════
 //  STATE
 // ══════════════════════════════════════════════════════════════════════════════
-const S = { accountSid:'', authToken:'', waNumber:'', senderName:'' };
+// A credencial só trafega no passo 1→2; depois disso tudo usa o activationId (guardado no servidor).
+const S = { accountSid:'', authToken:'', waNumber:'', senderName:'', activationId:'' };
 let currentStep = 1;
 let recordingPollInterval = null;
 let timerInterval = null;
@@ -518,6 +519,9 @@ async function configureWebhook() {
     document.getElementById('webhookConfiguring').style.display = 'none';
 
     if (res.ok && data.success) {
+      S.activationId = data.activationId;
+      S.authToken = '';                                   // segredo não fica no navegador
+      document.getElementById('authToken').value = '';
       document.getElementById('webhookUrlDisplay').textContent = data.webhookUrl;
       document.getElementById('webhookSuccess').style.display  = 'flex';
       document.getElementById('btnNextStep3').disabled         = false;
@@ -548,7 +552,7 @@ async function sendVerificationRequest() {
   try {
     const res  = await fetch('/api/request-verification', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ accountSid:S.accountSid, authToken:S.authToken, waNumber:S.waNumber, senderName:S.senderName })
+      body: JSON.stringify({ activationId:S.activationId, senderName:S.senderName })
     });
     const data = await res.json();
     respEl.textContent = JSON.stringify(data, null, 2);
@@ -565,8 +569,8 @@ async function sendVerificationRequest() {
       btn.innerHTML = '📞 Tentar novamente';
       let msg = `Erro ${res.status}: `;
       if (data.code === 63100) msg += `Validação falhou (63100). Número: "whatsapp:${S.waNumber}"`;
-      else if (res.status === 401) msg += 'Credenciais inválidas.';
-      else msg += data.message || 'Verifique as credenciais e o número.';
+      else if (res.status === 401) msg += data.error || 'Credenciais inválidas.';
+      else msg += data.message || data.error || 'Verifique as credenciais e o número.';
       showError('step3Error','step3ErrorMsg', msg);
     }
   } catch (err) {
@@ -599,27 +603,41 @@ function stopRecordingPoll() {
   clearInterval(recordingPollInterval);
   clearInterval(timerInterval);
 }
+// Só as gravações DESTA ativação: ligações recebidas pelo número em verificação,
+// na conta dele, depois do pedido do código. Players existentes não são recriados
+// (senão o áudio pararia a cada consulta).
 async function fetchRecordings() {
+  if (!S.activationId) return;
   try {
-    const res  = await fetch('/api/recordings');
-    const recs = await res.json();
-    if (recs.length > 0) renderRecordings(recs);
+    const res  = await fetch('/api/recordings?activationId=' + encodeURIComponent(S.activationId));
+    const data = await res.json();
+    if (res.ok && data.recordings && data.recordings.length > 0) renderRecordings(data.recordings);
   } catch(e) {}
 }
 function renderRecordings(recordings) {
   document.getElementById('recordingWaiting').style.display = 'none';
-  document.getElementById('recordingsContainer').innerHTML = recordings.map((rec, i) => {
-    const src  = `/api/recording-audio?sid=${encodeURIComponent(rec.sid)}&as=${encodeURIComponent(S.accountSid)}&at=${encodeURIComponent(S.authToken)}`;
-    const time = new Date(rec.createdAt).toLocaleTimeString('pt-BR');
-    const lbl  = i === 0 ? '🎙 Gravação mais recente' : `🎙 Gravação ${i+1}`;
-    return `<div class="recording-player">
-      <div class="recording-player-header">
-        <span class="recording-label">${lbl}</span>
-        <span class="recording-meta">${rec.duration}s · ${time}</span>
-      </div>
-      <audio controls preload="none"><source src="${src}" type="audio/mpeg"></audio>
-    </div>`;
-  }).join('');
+  const box = document.getElementById('recordingsContainer');
+  const shown = new Set([...box.querySelectorAll('[data-sid]')].map(n => n.dataset.sid));
+  if (recordings.length === shown.size && recordings.every(r => shown.has(r.sid))) return;
+  const existing = new Map([...box.querySelectorAll('[data-sid]')].map(n => [n.dataset.sid, n]));
+  box.replaceChildren(...recordings.map((rec, i) => {
+    const old = existing.get(rec.sid);
+    const node = old || document.createElement('div');
+    if (!old) {
+      node.className = 'recording-player';
+      node.dataset.sid = rec.sid;
+      const header = document.createElement('div'); header.className = 'recording-player-header';
+      const label = document.createElement('span'); label.className = 'recording-label';
+      const meta = document.createElement('span'); meta.className = 'recording-meta';
+      meta.textContent = `${Number(rec.duration) || 0}s · ${new Date(rec.createdAt).toLocaleTimeString('pt-BR')}`;
+      header.append(label, meta);
+      const audio = document.createElement('audio'); audio.controls = true; audio.preload = 'none';
+      audio.src = `/api/recording-audio?activationId=${encodeURIComponent(S.activationId)}&sid=${encodeURIComponent(rec.sid)}`;
+      node.append(header, audio);
+    }
+    node.querySelector('.recording-label').textContent = i === 0 ? '🎙 Gravação mais recente' : `🎙 Gravação ${i+1}`;
+    return node;
+  }));
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -645,7 +663,7 @@ async function confirmVerificationCode() {
   try {
     const res  = await fetch('/api/confirm-verification', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ accountSid:S.accountSid, authToken:S.authToken, xeCode:xe, verificationCode:code })
+      body: JSON.stringify({ activationId:S.activationId, xeCode:xe, verificationCode:code })
     });
     const data = await res.json();
     respEl.textContent = JSON.stringify(data, null, 2);
@@ -661,9 +679,9 @@ async function confirmVerificationCode() {
       btn.disabled  = false;
       btn.innerHTML = '🔓 Tentar novamente';
       let msg = `Erro ${res.status}: `;
-      if (res.status === 401) msg += 'Credenciais inválidas.';
+      if (res.status === 401) msg += data.error || 'Credenciais inválidas.';
       else if (res.status === 404) msg += 'Código XE não encontrado.';
-      else msg += data.message || 'Verifique o código XE e o código de verificação.';
+      else msg += data.message || data.error || 'Verifique o código XE e o código de verificação.';
       showError('step4Error','step4ErrorMsg', msg);
     }
   } catch (err) {
@@ -678,6 +696,7 @@ async function confirmVerificationCode() {
 // ══════════════════════════════════════════════════════════════════════════════
 function resetAll() {
   stopRecordingPoll();
+  S.activationId = ''; S.authToken = '';
   ['accountSid','authToken','waNumber','senderName','xeCode','verificationCode']
     .forEach(id => { document.getElementById(id).value = ''; });
   document.getElementById('btnSendRequest').innerHTML = '📞 Enviar Solicitação';

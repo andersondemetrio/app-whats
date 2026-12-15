@@ -10,9 +10,10 @@ services:
       - key: NODE_ENV
         value: production
 
-      # ── Senha de acesso ao app (TROQUE antes de deployar) ──
+      # ── Senha de acesso ao app — OBRIGATÓRIA (o app não sobe sem ela).
+      #    Definida só no painel do Render (Environment), nunca no repositório.
       - key: APP_PASSWORD
-        value: trocar123
+        sync: false
 
       # ── Segredo da sessão (gere uma string aleatória longa) ──
       - key: SESSION_SECRET
