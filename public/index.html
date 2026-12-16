@@ -3,195 +3,41 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Twilio WA Verificação</title>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg: #0a0e1a; --surface: #111827; --surface2: #1a2234;
-    --border: #1e2d47; --accent: #3b82f6; --accent-glow: rgba(59,130,246,0.15);
-    --green: #10b981; --green-dim: rgba(16,185,129,0.1);
-    --red: #ef4444; --red-dim: rgba(239,68,68,0.1);
-    --yellow: #f59e0b; --yellow-dim: rgba(245,158,11,0.1);
-    --text: #e2e8f0; --text-dim: #64748b; --text-mid: #94a3b8;
-    --mono: 'IBM Plex Mono', monospace; --sans: 'IBM Plex Sans', sans-serif;
-  }
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: var(--sans); background: var(--bg); color: var(--text);
-    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
-    padding: 32px 16px 80px;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(59,130,246,0.08) 0%, transparent 70%),
-      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255,255,255,0.015) 39px, rgba(255,255,255,0.015) 40px),
-      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(255,255,255,0.015) 39px, rgba(255,255,255,0.015) 40px);
-  }
-
-  /* ── TOP BAR ── */
-  .top-bar {
-    width: 100%; max-width: 760px; display: flex;
-    justify-content: space-between; align-items: center;
-    margin-bottom: 24px;
-  }
-  .server-badge {
-    display: inline-flex; align-items: center; gap: 6px;
-    background: var(--green-dim); border: 1px solid rgba(16,185,129,0.3);
-    border-radius: 4px; padding: 5px 12px; font-family: var(--mono);
-    font-size: 11px; color: var(--green);
-  }
-  .server-badge::before { content: '●'; font-size: 8px; animation: pulse 2s infinite; }
-  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
-  .server-url { font-size: 11px; color: var(--text-dim); font-family: var(--mono); max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .btn-logout { background: transparent; border: 1px solid var(--border); color: var(--text-dim); border-radius: 6px; padding: 5px 12px; font-size: 12px; cursor: pointer; font-family: var(--sans); transition: all 0.2s; }
-  .btn-logout:hover { border-color: var(--red); color: var(--red); }
-
-  /* ── HEADER ── */
-  .header { width: 100%; max-width: 760px; margin-bottom: 32px; }
-  .header-badge {
-    display: inline-flex; align-items: center; gap: 6px;
-    background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.3);
-    border-radius: 4px; padding: 4px 10px; font-family: var(--mono);
-    font-size: 11px; color: var(--accent); letter-spacing: 0.08em;
-    text-transform: uppercase; margin-bottom: 16px;
-  }
-  .header-badge::before { content: '◉'; font-size: 9px; }
-  h1 { font-size: clamp(22px,4vw,32px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 8px; }
-  h1 span { color: var(--accent); }
-  .header-sub { font-size: 14px; color: var(--text-dim); line-height: 1.6; }
-
-  /* ── PROGRESS ── */
-  .progress-wrap { width: 100%; max-width: 760px; margin-bottom: 32px; }
-  .progress-steps { display: flex; position: relative; }
-  .progress-steps::before { content:''; position:absolute; top:16px; left:16px; right:16px; height:2px; background:var(--border); z-index:0; }
-  .progress-line { position:absolute; top:16px; left:16px; height:2px; background:var(--accent); z-index:1; transition:width 0.5s cubic-bezier(0.4,0,0.2,1); box-shadow:0 0 8px var(--accent); }
-  .step-dot-wrap { flex:1; display:flex; flex-direction:column; align-items:center; gap:8px; position:relative; z-index:2; }
-  .step-dot { width:32px; height:32px; border-radius:50%; border:2px solid var(--border); background:var(--bg); display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:12px; font-weight:600; color:var(--text-dim); transition:all 0.3s; }
-  .step-dot.active { border-color:var(--accent); background:var(--accent); color:white; box-shadow:0 0 16px rgba(59,130,246,0.4); }
-  .step-dot.done { border-color:var(--green); background:var(--green); color:white; }
-  .step-dot.done::after { content:'✓'; font-size:14px; }
-  .step-label { font-size:10px; color:var(--text-dim); text-align:center; font-weight:600; letter-spacing:0.04em; text-transform:uppercase; max-width:80px; line-height:1.3; transition:color 0.3s; }
-  .step-dot-wrap.active .step-label { color:var(--accent); }
-  .step-dot-wrap.done   .step-label { color:var(--green); }
-
-  /* ── CARD ── */
-  .card { width:100%; max-width:760px; background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; animation:slideIn 0.4s cubic-bezier(0.4,0,0.2,1); }
-  @keyframes slideIn { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
-  .card-header { padding:24px 28px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:14px; background:var(--surface2); }
-  .card-icon { width:42px; height:42px; border-radius:8px; background:var(--accent-glow); border:1px solid rgba(59,130,246,0.3); display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; }
-  .card-header-text h2 { font-size:16px; font-weight:700; }
-  .card-header-text p  { font-size:12px; color:var(--text-dim); margin-top:2px; }
-  .card-body { padding:28px; }
-
-  /* ── FORM ── */
-  .field { margin-bottom:20px; }
-  .field label { display:block; font-size:11px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-mid); margin-bottom:8px; }
-  .field label .req { color:var(--accent); margin-left:2px; }
-  .field-hint { font-size:11px; color:var(--text-dim); margin-top:5px; line-height:1.5; }
-  input[type=text], input[type=password] {
-    width:100%; background:var(--bg); border:1px solid var(--border); border-radius:6px;
-    padding:11px 14px; font-family:var(--mono); font-size:13px; color:var(--text);
-    outline:none; transition:border-color 0.2s, box-shadow 0.2s;
-  }
-  input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(59,130,246,0.12); }
-  input.error   { border-color:var(--red)   !important; }
-  input.success { border-color:var(--green) !important; }
-  .toggle-pass { position:relative; }
-  .toggle-pass input { padding-right:44px; }
-  .toggle-pass button { position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; color:var(--text-dim); font-size:14px; }
-  .row-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-  @media(max-width:540px){ .row-2{ grid-template-columns:1fr; } }
-
-  /* ── CALLOUTS ── */
-  .callout { border-radius:6px; padding:12px 16px; font-size:13px; line-height:1.6; margin-bottom:20px; display:flex; gap:10px; align-items:flex-start; }
-  .callout-icon { font-size:16px; flex-shrink:0; margin-top:1px; }
-  .callout.info      { background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.2); }
-  .callout.success   { background:var(--green-dim);      border:1px solid rgba(16,185,129,0.25); color:#6ee7b7; }
-  .callout.error-box { background:var(--red-dim);        border:1px solid rgba(239,68,68,0.25);  color:#fca5a5; }
-  .callout.warning   { background:var(--yellow-dim);     border:1px solid rgba(245,158,11,0.25); color:#fde68a; }
-
-  /* ── BUTTONS ── */
-  .btn-group { display:flex; gap:10px; justify-content:flex-end; margin-top:28px; padding-top:20px; border-top:1px solid var(--border); flex-wrap:wrap; }
-  button.btn { padding:10px 22px; border-radius:6px; font-family:var(--sans); font-size:13px; font-weight:700; cursor:pointer; border:none; display:inline-flex; align-items:center; gap:7px; transition:all 0.2s; }
-  button.btn:disabled { opacity:0.4; cursor:not-allowed; }
-  button.btn-primary { background:var(--accent); color:white; box-shadow:0 2px 12px rgba(59,130,246,0.3); }
-  button.btn-primary:hover:not(:disabled) { background:#2563eb; transform:translateY(-1px); }
-  button.btn-ghost { background:transparent; color:var(--text-dim); border:1px solid var(--border); }
-  button.btn-ghost:hover:not(:disabled) { border-color:var(--text-mid); color:var(--text); }
-  button.btn-success { background:var(--green); color:white; box-shadow:0 2px 12px rgba(16,185,129,0.3); }
-  button.btn-success:hover:not(:disabled) { background:#059669; transform:translateY(-1px); }
-
-  /* ── SPINNER ── */
-  .spinner { width:14px; height:14px; border:2px solid rgba(255,255,255,0.3); border-top-color:white; border-radius:50%; animation:spin 0.7s linear infinite; display:inline-block; }
-  .spinner-yellow { border-color:rgba(245,158,11,0.3); border-top-color:var(--yellow); }
-  .spinner-blue   { border-color:rgba(59,130,246,0.3);  border-top-color:var(--accent); }
-  @keyframes spin { to{transform:rotate(360deg)} }
-
-  /* ── SECTION TITLE ── */
-  .section-title { font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-dim); margin-bottom:14px; display:flex; align-items:center; gap:8px; }
-  .section-title::after { content:''; flex:1; height:1px; background:var(--border); }
-
-  /* ── WEBHOOK STATUS ── */
-  .webhook-status { display:flex; align-items:center; gap:10px; padding:14px 16px; border-radius:6px; border:1px solid var(--border); background:var(--surface2); margin-bottom:20px; }
-  .webhook-status p { font-size:13px; line-height:1.5; }
-  .webhook-status.ok { border-color:rgba(16,185,129,0.3); background:var(--green-dim); }
-
-  /* ── API RESPONSE ── */
-  .api-response { background:#060a14; border:1px solid var(--border); border-radius:6px; padding:14px 16px; margin-top:16px; font-family:var(--mono); font-size:12px; color:var(--green); display:none; white-space:pre-wrap; word-break:break-all; line-height:1.7; max-height:200px; overflow-y:auto; }
-  .api-response.error-response { color:var(--red); }
-  .api-response.visible { display:block; }
-
-  /* ── RECORDING PLAYER ── */
-  .recording-player { background:#060a14; border:1px solid rgba(16,185,129,0.25); border-left:3px solid var(--green); border-radius:6px; padding:14px 16px; margin-bottom:12px; }
-  .recording-player-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
-  .recording-label { font-size:12px; font-weight:700; color:var(--green); }
-  .recording-meta  { font-size:11px; color:var(--text-dim); }
-  .recording-player audio { width:100%; height:36px; accent-color:var(--green); }
-
-  /* ── WAITING POLL ── */
-  .poll-waiting { display:flex; align-items:center; gap:12px; padding:14px 16px; background:var(--yellow-dim); border:1px solid rgba(245,158,11,0.2); border-radius:6px; margin-bottom:16px; }
-  .poll-waiting p { font-size:13px; color:#fde68a; }
-  .poll-timer { font-family:var(--mono); font-size:11px; color:var(--text-dim); margin-top:3px; }
-
-  /* ── SUCCESS ── */
-  .success-screen { text-align:center; padding:20px 0; }
-  .success-icon { font-size:64px; margin-bottom:16px; animation:popIn 0.5s cubic-bezier(0.175,0.885,0.32,1.275); }
-  @keyframes popIn { from{transform:scale(0.5);opacity:0} to{transform:scale(1);opacity:1} }
-  .success-screen h2 { font-size:24px; margin-bottom:8px; }
-  .success-screen p { color:var(--text-dim); font-size:14px; line-height:1.6; }
-  .divider { border:none; border-top:1px solid var(--border); margin:24px 0; }
-  .status-badge { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:20px; font-size:11px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; }
-  .status-badge::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
-  .badge-approved { background:var(--green-dim); color:var(--green); border:1px solid rgba(16,185,129,0.3); }
-  .badge-offline  { background:var(--red-dim);   color:var(--red);   border:1px solid rgba(239,68,68,0.3); }
-</style>
+<title>Ativar WhatsApp · Intelipost</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
 </head>
 <body>
 
-<!-- ── TOP BAR ── -->
-<div class="top-bar">
-  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-    <span class="server-badge">Servidor Online</span>
-    <span class="server-url" id="serverUrlDisplay">carregando...</span>
-  </div>
-  <button class="btn-logout" onclick="doLogout()">Sair →</button>
-</div>
+<header class="topbar">
+  <span class="brand" role="img" aria-label="Intelipost">intelipost.</span>
+  <span class="topbar-sep"></span>
+  <span class="topbar-title">Ativar WhatsApp Sender</span>
+  <span class="topbar-spacer"></span>
+  <span class="topbar-url" id="serverUrlDisplay">carregando...</span>
+  <span class="server-badge">Servidor online</span>
+  <button class="btn-logout" onclick="doLogout()">Sair</button>
+</header>
 
-<div class="header">
-  <div class="header-badge">Twilio · WhatsApp Sender</div>
-  <h1>Ativar número <span>Online</span> no WhatsApp</h1>
-  <p class="header-sub">Assistente passo a passo — webhook configurado automaticamente, sem túnel local.</p>
-</div>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="sidebar-title">Etapas</div>
+    <nav class="progress-steps">
+      <div class="progress-line" id="progressLine"></div>
+      <div class="step-dot-wrap active" id="sw0"><div class="step-dot active" id="sd0">1</div><span class="step-label">Credenciais</span></div>
+      <div class="step-dot-wrap" id="sw1"><div class="step-dot" id="sd1">2</div><span class="step-label">Webhook</span></div>
+      <div class="step-dot-wrap" id="sw2"><div class="step-dot" id="sd2">3</div><span class="step-label">Solicitar código</span></div>
+      <div class="step-dot-wrap" id="sw3"><div class="step-dot" id="sd3">4</div><span class="step-label">Confirmar código</span></div>
+      <div class="step-dot-wrap" id="sw4"><div class="step-dot" id="sd4">5</div><span class="step-label">Concluído</span></div>
+    </nav>
+  </aside>
 
-<!-- PROGRESS -->
-<div class="progress-wrap">
-  <div class="progress-steps">
-    <div class="progress-line" id="progressLine" style="width:0%"></div>
-    <div class="step-dot-wrap" id="sw0"><div class="step-dot active" id="sd0">1</div><span class="step-label">Credenciais</span></div>
-    <div class="step-dot-wrap" id="sw1"><div class="step-dot" id="sd1">2</div><span class="step-label">Webhook Auto</span></div>
-    <div class="step-dot-wrap" id="sw2"><div class="step-dot" id="sd2">3</div><span class="step-label">Solicitar Código</span></div>
-    <div class="step-dot-wrap" id="sw3"><div class="step-dot" id="sd3">4</div><span class="step-label">Confirmar Código</span></div>
-    <div class="step-dot-wrap" id="sw4"><div class="step-dot" id="sd4">5</div><span class="step-label">Concluído</span></div>
-  </div>
-</div>
+  <main class="content">
+    <div class="breadcrumb">Módulo de Comunicação /</div>
+    <div class="header">
+      <h1>Ativar número no WhatsApp</h1>
+      <p class="header-sub">Verificação do WhatsApp Sender por ligação: o webhook de gravação é configurado automaticamente no número, o código ditado pela Meta aparece como áudio e você confirma aqui.</p>
+    </div>
 
 <div class="card" id="mainCard">
 
@@ -255,13 +101,13 @@
     <div class="card-body">
       <div id="webhookConfiguring" class="webhook-status" style="display:flex;">
         <span class="spinner spinner-blue" style="width:18px;height:18px;flex-shrink:0;"></span>
-        <p>Configurando webhook no número <strong id="waNumDisplay2" style="color:var(--accent)"></strong>...</p>
+        <p>Configurando webhook no número <strong id="waNumDisplay2" class="mono"></strong>...</p>
       </div>
       <div id="webhookSuccess" class="webhook-status ok" style="display:none;">
         <span style="font-size:20px;flex-shrink:0;">✅</span>
         <div>
-          <p style="font-weight:700;color:var(--green);">Webhook configurado com sucesso!</p>
-          <p style="font-size:12px;color:var(--text-dim);margin-top:3px;">Voice URL: <code id="webhookUrlDisplay" style="font-family:var(--mono);color:var(--green);font-size:11px;word-break:break-all;"></code></p>
+          <p style="font-weight:600;color:var(--green-soft);">Webhook configurado com sucesso!</p>
+          <p style="font-size:12px;color:var(--text-dim);margin-top:3px;">Voice URL: <code id="webhookUrlDisplay" style="font-family:var(--mono);color:var(--green-soft);font-size:12px;word-break:break-all;"></code></p>
         </div>
       </div>
       <div id="webhookError" class="callout error-box" style="display:none;margin-bottom:0;">
@@ -269,7 +115,7 @@
       </div>
       <div class="btn-group">
         <button class="btn btn-ghost" onclick="goStep(1)">← Voltar</button>
-        <button class="btn btn-ghost" id="btnRetryWebhook" onclick="configureWebhook()" style="display:none;color:var(--yellow);border-color:rgba(245,158,11,0.4);">↺ Tentar novamente</button>
+        <button class="btn btn-ghost" id="btnRetryWebhook" onclick="configureWebhook()" style="display:none;color:var(--yellow);border-color:rgba(251,191,36,0.4);">↺ Tentar novamente</button>
         <button class="btn btn-primary" id="btnNextStep3" onclick="goStep(3)" disabled>Próximo →</button>
       </div>
     </div>
@@ -290,11 +136,11 @@
         <span>Ao clicar em <strong>Enviar Solicitação</strong>, o WhatsApp ligará para o número. A gravação aparecerá automaticamente no próximo passo.</span>
       </div>
       <div class="section-title">Payload</div>
-      <div style="background:#060a14;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:6px;padding:14px 16px;margin-bottom:20px;">
-        <pre style="font-family:var(--mono);font-size:12px;color:#a5b4fc;white-space:pre-wrap;">{
-  "sender_id": "whatsapp:<span id="prevWa" style="color:#fbbf24">+55...</span>",
+      <div class="payload">
+        <pre>{
+  "sender_id": "whatsapp:<span id="prevWa" class="hl-num">+55...</span>",
   "configuration": { "verification_method": "voice" },
-  "profile": { "name": "<span id="prevName" style="color:#86efac">...</span>" }
+  "profile": { "name": "<span id="prevName" class="hl-name">...</span>" }
 }</pre>
       </div>
       <div id="step3Response" class="api-response"></div>
@@ -370,34 +216,31 @@
       <div class="success-screen">
         <div class="success-icon">🎉</div>
         <h2>Número ativado com sucesso!</h2>
-        <p style="margin-top:8px;">O status do sender deve mudar para <strong style="color:var(--green)">Approved</strong> em instantes.</p>
+        <p style="margin-top:8px;">O status do sender deve mudar para <strong style="color:var(--green-soft)">Online</strong> em instantes.</p>
       </div>
       <hr class="divider">
       <div class="section-title">Verificar no painel</div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div style="display:flex;gap:12px;align-items:flex-start;">
-          <div style="width:24px;height:24px;border-radius:50%;background:var(--green);color:white;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;">1</div>
-          <p style="font-size:13px;color:var(--text-dim);">Acesse <strong style="color:var(--text-mid)">Messaging → Senders → WhatsApp Senders</strong> no Console da Twilio.</p>
-        </div>
-        <div style="display:flex;gap:12px;align-items:flex-start;">
-          <div style="width:24px;height:24px;border-radius:50%;background:var(--green);color:white;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;">2</div>
-          <p style="font-size:13px;color:var(--text-dim);">Aguarde ~30 segundos e confirme que o status mudou de <strong style="color:var(--red)">Offline</strong> para <strong style="color:var(--green)">Approved</strong>.</p>
-        </div>
+      <div class="steps-check">
+        <div><b>1</b><p>Acesse <strong>Messaging → Senders → WhatsApp Senders</strong> no Console da Twilio.</p></div>
+        <div><b>2</b><p>Aguarde ~30 segundos e confirme que o status mudou de <strong style="color:var(--red)">Offline</strong> para <strong style="color:var(--green-soft)">Online</strong>.</p></div>
       </div>
       <div style="display:flex;gap:12px;align-items:center;margin-top:24px;">
         <span class="status-badge badge-offline">Offline</span>
         <span style="color:var(--text-dim);font-size:18px;">→</span>
-        <span class="status-badge badge-approved">Approved</span>
+        <span class="status-badge badge-approved">Online</span>
       </div>
       <div class="btn-group">
         <button class="btn btn-ghost" onclick="resetAll()">↺ Verificar outro número</button>
-        <a href="https://console.twilio.com/us1/develop/sms/senders/whatsapp-senders" target="_blank" style="text-decoration:none;">
+        <a class="btn-link" href="https://console.twilio.com/us1/develop/sms/senders/whatsapp-senders" target="_blank" rel="noopener">
           <button class="btn btn-success">Abrir Painel Twilio ↗</button>
         </a>
       </div>
     </div>
   </div>
 
+</div>
+
+  </main>
 </div>
 
 <script>
