@@ -1,6 +1,6 @@
 {
   "name": "twilio-wa-verificacao",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Ativador de WhatsApp Sender Twilio — versão Render",
   "main": "server.js",
   "engines": {
